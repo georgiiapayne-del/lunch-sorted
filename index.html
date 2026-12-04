@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lunch, Sorted — Georgia Verified</title>
+<title>Can't Someone Else Do It? — Georgia Verified</title>
 <style>
 :root{--ink:#20211f;--paper:#f5f3ed;--card:#fffefa;--muted:#77786f;--line:#dedbd1;--acid:#d8f36a}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
@@ -27,13 +27,14 @@ select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;ba
 <body>
 <header>
   <div class="muted" style="color:#d5d5cc">GEORGIA VERIFIED · MELBOURNE CBD · 280 LITTLE COLLINS STREET</div>
-  <h1>Lunch is calling.<br>Your indecision isn't.</h1>
-  <div style="color:#ccc">A shortlist of places you've actually picked. Nothing else.</div>
+  <h1>Can't someone else<br>do it?</h1>
+  <div style="color:#ccc">Tell us the situation. We'll sort out lunch.</div>
 </header>
 <main>
   <section class="panel">
+    <div class="muted" style="margin-bottom:12px;font-weight:800;letter-spacing:.08em">WHAT'S THE SITUATION?</div>
     <div class="filters">
-      <div class="field"><label for="group">Shortlist</label><select id="group"><option value="All">All 46 venues</option><option value="Sit-Down Dining, Pubs & Wine Bars">Sit-Down Dining, Pubs & Wine Bars</option><option value="Delis, Sandwiches & Bakeries">Delis, Sandwiches & Bakeries</option><option value="Casual Asian, Noodles, Ramen & Food Halls">Casual Asian, Noodles, Ramen & Food Halls</option></select></div>
+      <div class="field"><label for="group">Where are we eating?</label><select id="group"><option value="All">All 46 venues</option><option value="Sit-Down Dining, Pubs & Wine Bars">Sit-Down Dining, Pubs & Wine Bars</option><option value="Delis, Sandwiches & Bakeries">Delis, Sandwiches & Bakeries</option><option value="Casual Asian, Noodles, Ramen & Food Halls">Casual Asian, Noodles, Ramen & Food Halls</option></select></div>
       <div class="field"><label for="cuisine">Cuisine / type</label><select id="cuisine"><option value="Anything">Anything</option><option value="Japanese">Japanese</option><option value="Chinese">Chinese</option><option value="Vietnamese">Vietnamese</option><option value="Thai">Thai</option><option value="Italian">Italian</option><option value="Indonesian">Indonesian</option><option value="Malaysian">Malaysian</option><option value="Sandwich">Sandwiches & delis</option><option value="Noodle">Noodles & ramen</option><option value="Bakery">Bakeries</option></select></div>
     </div>
     <div style="margin-top:16px"><button class="btn" id="refresh">Refresh shortlist</button> <span class="status" id="updated">Georgia Verified · 46 selected venues</span></div>
