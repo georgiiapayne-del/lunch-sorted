@@ -3,11 +3,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 const PORT = Number(process.env.PORT || 3000);
-const GOOGLE_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
 const ROOT = process.cwd();
 const DEALS_FILE = path.join(ROOT, "data", "deals.json");
-const VENUE_CONFIG_FILE = path.join(ROOT, "data", "venue-config.json");
 const GEORGIA_VERIFIED_FILE = path.join(ROOT, "data", "georgia-verified.json");
 const OFFICE = { latitude: -37.81515, longitude: 144.96365 };
 const SEARCH_RADIUS_METRES = 1700;
@@ -32,61 +30,6 @@ async function writeJson(file, value) {
 function send(res, status, value) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" });
   res.end(JSON.stringify(value));
-}
-async function google(pathname, body) {
-  if (!GOOGLE_API_KEY) throw new Error("GOOGLE_MAPS_API_KEY is not configured");
-  const response = await fetch(`https://places.googleapis.com/v1/${pathname}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": GOOGLE_API_KEY,
-      "X-Goog-FieldMask": [
-        "places.id","places.displayName","places.formattedAddress","places.location",
-        "places.rating","places.userRatingCount","places.priceLevel","places.types",
-        "places.googleMapsUri","places.websiteUri","places.nationalPhoneNumber",
-        "places.regularOpeningHours","places.currentOpeningHours","places.photos"
-      ].join(",")
-    },
-    body: JSON.stringify(body)
-  });
-  if (!response.ok) throw new Error(`Google Places returned ${response.status}: ${await response.text()}`);
-  return response.json();
-}
-async function getWalkingRoutes(places) {
-  if (!GOOGLE_API_KEY || !places.length) return new Map();
-  try {
-    const response = await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": GOOGLE_API_KEY,
-        "X-Goog-FieldMask": "originIndex,destinationIndex,duration,distanceMeters,status,condition"
-      },
-      body: JSON.stringify({
-        origins: [{ waypoint: { location: { latLng: OFFICE } } }],
-        destinations: places.filter(p => p.location).map(p => ({
-          waypoint: { location: { latLng: p.location } }
-        })),
-        travelMode: "WALK"
-      })
-    });
-    if (!response.ok) {
-      console.warn("Google Routes unavailable; showing clearly labelled distance estimates:", response.status, await response.text());
-      return new Map();
-    }
-    const rows = await response.json();
-    const destinations = places.filter(p => p.location);
-    return new Map((Array.isArray(rows) ? rows : []).filter(r => r.condition === "ROUTE_EXISTS" && r.status?.code === 0).map(r => {
-      const seconds = Number.parseFloat(String(r.duration || "0").replace("s", ""));
-      return [destinations[r.destinationIndex]?.id, {
-        walkingMinutes: Math.max(1, Math.ceil(seconds / 60)),
-        walkingDistanceMetres: r.distanceMeters ?? null
-      }];
-    }).filter(([id]) => id));
-  } catch (error) {
-    console.warn("Google Routes request failed; using estimates:", error.message);
-    return new Map();
-  }
 }
 async function getPlaces() {
   // Lunch Sorted now uses only the user's Georgia Verified shortlist.
@@ -125,19 +68,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/places") {
       const places = await getPlaces();
       return send(res, 200, { fetchedAt: new Date().toISOString(), source: "Georgia Verified", places });
-    }
-    if (req.method === "GET" && url.pathname === "/api/photo") {
-      const photoName = url.searchParams.get("name") || "";
-      if (!/^places\/[^/]+\/photos\/[^/]+$/.test(photoName)) return send(res, 400, { error: "Invalid photo resource name" });
-      if (!GOOGLE_API_KEY) return send(res, 503, { error: "Google Maps API key is not configured" });
-      const photoUrl = `https://places.googleapis.com/v1/${photoName}/media?maxWidthPx=1000&key=${encodeURIComponent(GOOGLE_API_KEY)}`;
-      const image = await fetch(photoUrl);
-      if (!image.ok) return send(res, image.status, { error: "Google photo request failed" });
-      res.writeHead(200, {
-        "content-type": image.headers.get("content-type") || "image/jpeg",
-        "cache-control": "no-store"
-      });
-      return res.end(Buffer.from(await image.arrayBuffer()));
     }
     if (req.method === "POST" && url.pathname === "/api/admin/expire-deals") {
       if (!ADMIN_TOKEN || req.headers.authorization !== `Bearer ${ADMIN_TOKEN}`) return send(res, 401, { error: "Unauthorised" });
