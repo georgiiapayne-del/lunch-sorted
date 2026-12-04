@@ -16,6 +16,7 @@ select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;ba
 .btn{background:var(--acid);border:0;border-radius:99px;font-weight:800;padding:12px 16px;cursor:pointer}
 input[type=range]{width:100%;accent-color:#20211f}
 input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+.scale-field{min-width:0}.scale{display:block;width:100%;margin:12px 0 8px;accent-color:#20211f;cursor:pointer}.scale-labels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:11px;color:var(--muted);line-height:1.25}.scale-labels span:nth-child(2){text-align:center}.scale-labels span:last-child{text-align:right}
 .range-labels{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--muted);margin-bottom:6px}
 .checkline{display:flex!important;align-items:center;gap:8px;text-transform:none!important;letter-spacing:0!important;font-size:14px!important}
 .head{display:flex;justify-content:space-between;align-items:end;margin:28px 0 14px}
@@ -40,23 +41,24 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
     <div class="filters">
       <div class="field"><label for="group">Where are we eating?</label><select id="group"><option value="All">All 46 venues</option><option value="Sit-Down Dining, Pubs & Wine Bars">Sit-Down Dining, Pubs & Wine Bars</option><option value="Delis, Sandwiches & Bakeries">Delis, Sandwiches & Bakeries</option><option value="Casual Asian, Noodles, Ramen & Food Halls">Casual Asian, Noodles, Ramen & Food Halls</option></select></div>
       <div class="field"><label for="cuisine">What are you hungry for?</label><select id="cuisine"><option value="Anything">Anything goes</option><option value="Japanese">Japanese</option><option value="Chinese">Chinese</option><option value="Vietnamese">Vietnamese</option><option value="Thai">Thai</option><option value="Italian">Italian</option><option value="Indonesian">Indonesian</option><option value="Malaysian">Malaysian</option><option value="Middle Eastern">Middle Eastern</option><option value="European">European</option><option value="Sandwich">Sandwiches & delis</option><option value="Noodle">Noodles & ramen</option><option value="Bakery">Bakeries</option><option value="Dumpling">Dumplings</option></select></div>
-      <div class="field"><label for="fancy">Feeling fancy?</label><select id="fancy"><option value="0">Anything goes</option><option value="1">Cheap and cheerful</option><option value="2">One pinky up</option><option value="3">Someone else is paying</option></select><div class="status">Price positioning is an editorial estimate, not verified menu pricing.</div></div>
-      <div class="field"><label for="hungover">Hangover level</label><select id="hungover"><option value="1">Fresh af</option><option value="3">Need carbs</option><option value="5">Send help</option></select></div>
-      <div class="field"><label for="break">How long ya got?</label><select id="break" disabled><option value="">Choose your lunch window</option><option>Grab and go</option><option>Halfa-ish</option><option>OOO</option></select><div class="status">We'll switch this on once break and walking times are verified.</div></div>
+      <div class="field scale-field"><label for="fancy">Feeling fancy?</label><input class="scale" id="fancy" type="range" min="1" max="3" step="1" value="3"><div class="scale-labels"><span>Cheap and cheerful</span><span>One pinky up</span><span>Someone else is paying</span></div><div class="status">Price positioning is an editorial estimate, not verified menu pricing.</div></div>
+      <div class="field scale-field"><label for="hungover">Hangover level</label><input class="scale" id="hungover" type="range" min="1" max="3" step="1" value="1"><div class="scale-labels"><span>Fresh af</span><span>Need carbs</span><span>Send help</span></div></div>
+      <div class="field scale-field"><label for="break">How long ya got?</label><input class="scale" id="break" type="range" min="1" max="3" step="1" value="3"><div class="scale-labels"><span>Grab and go</span><span>Halfa-ish</span><span>OOO</span></div><div class="status">Lunch duration is an editorial estimate based on venue type, not a verified service-time promise.</div></div>
     </div>
     <div style="margin-top:16px"><button class="btn" id="refresh">Refresh shortlist</button> <span class="status" id="updated">Georgia Verified · 46 selected venues</span></div>
   </section>
   <div class="head"><div><div class="muted">YOUR SHORTLIST</div><h2 id="count">Loading venues</h2></div><span class="muted">Only your suggestions</span></div>
   <section class="cards" id="cards"><div class="empty">Loading Georgia Verified…</div></section>
-  <p class="muted" style="margin-top:22px">This list is based on the venues, addresses, cuisine descriptions and opening-hour notes you supplied. Fancy and hangover matching are editorial estimates based on venue type and listed food, not verified prices or venue ratings. Lunch-break and walking times, deals, ratings, menus and photos haven't been independently verified or added. Use the Google Maps link on each card to check the walking route from 280 Little Collins Street.</p>
+  <p class="muted" style="margin-top:22px">This list is based on the venues, addresses, cuisine descriptions and opening-hour notes you supplied. Fancy, hangover and lunch-time matching are editorial estimates based on venue type and listed food, not verified prices or service-time promises. Walking times, deals, ratings, menus and photos haven't been independently verified or added. Use the Google Maps link on each card to check the walking route from 280 Little Collins Street.</p>
 </main>
 <script>
 let places=[];
 const $=id=>document.getElementById(id);
 $("group").addEventListener("change",render);
 $("cuisine").addEventListener("change",render);
-$("hungover").addEventListener("change",render);
-$("fancy").addEventListener("change",render);
+$("hungover").addEventListener("input",render);
+$("fancy").addEventListener("input",render);
+$("break").addEventListener("input",render);
 $("refresh").addEventListener("click",load);
 function interventionScore(p){
   const t=(p.cuisine+" "+p.name).toLowerCase();
@@ -71,15 +73,23 @@ function fancyScore(p){
   if(p.group==="Sit-Down Dining, Pubs & Wine Bars") return 2;
   return 1;
 }
+function breakScore(p){
+  const t=(p.cuisine+" "+p.name).toLowerCase();
+  if(p.group==="Delis, Sandwiches & Bakeries"||/onigiri|doughnut|food court|canteen|udon|banh mi|sandwich|bakery/.test(t)) return 1;
+  if(p.group==="Casual Asian, Noodles, Ramen & Food Halls") return 2;
+  return 3;
+}
 function render(){
-  const group=$("group").value,cuisine=$("cuisine").value.toLowerCase(),mood=Number($("hungover").value),fancy=Number($("fancy").value);
+  const group=$("group").value,cuisine=$("cuisine").value.toLowerCase(),mood=Number($("hungover").value),fancy=Number($("fancy").value),time=Number($("break").value);
   const list=places.filter(p=>{
     const groupOk=group==="All"||p.group===group;
     const text=(p.cuisine+" "+p.name).toLowerCase();
     const cuisineOk=cuisine==="anything"||text.includes(cuisine);
-    const moodOk=interventionScore(p)>=mood;
-    const fancyOk=fancy===0||fancyScore(p)===fancy;
-    return groupOk&&cuisineOk&&moodOk&&fancyOk;
+    const moodThreshold=[1,3,5][mood-1];
+    const moodOk=interventionScore(p)>=moodThreshold;
+    const fancyOk=fancyScore(p)<=fancy;
+    const timeOk=breakScore(p)<=time;
+    return groupOk&&cuisineOk&&moodOk&&fancyOk&&timeOk;
   });
   $("count").textContent=list.length+" venues";
   $("cards").innerHTML=list.length?list.map(p=>`
