@@ -57,8 +57,7 @@ async function getWalkingRoutes(places) {
         destinations: places.filter(p => p.location).map(p => ({
           waypoint: { location: { latLng: p.location } }
         })),
-        travelMode: "WALK",
-        routingPreference: "TRAFFIC_UNAWARE"
+        travelMode: "WALK"
       })
     });
     if (!response.ok) {
