@@ -56,7 +56,8 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 let places=[];
 const $=id=>document.getElementById(id);
 $("group").addEventListener("change",render);
-$("cuisine").addEventListener("change",render);\n$("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
+$("cuisine").addEventListener("change",render);
+$("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
 $("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
 $("refresh").addEventListener("click",load);
 function interventionScore(p){
