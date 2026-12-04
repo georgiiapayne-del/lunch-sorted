@@ -8,21 +8,21 @@
 <div class="field"><label>Maximum one-way walk</label><input id="walk" type="range" min="2" max="20" value="10"><div><b><span id="walkval">10</span> min</b></div></div>
 <div class="field"><label>Budget</label><select id="budget"><option value="99">Any</option><option value="15">Under $15</option><option value="20">Under $20</option><option value="25">Under $25</option></select></div>
 <div class="field"><label>Grease requirement</label><input id="grease" type="range" min="1" max="5" value="3"><div><b><span id="greaseval">3</span>/5</b></div></div>
-<div class="field"><label>Shortlist</label><label style="text-transform:none;letter-spacing:0;font-weight:400"><input id="georgia" type="checkbox" style="width:auto"> Georgia Verified only</label></div><div class="field"><label>Deal filter</label><label style="text-transform:none;letter-spacing:0;font-weight:400"><input id="deals" type="checkbox" style="width:auto"> Verified deals only</label></div>
+<div class="field"><label>Deal filter</label><label style="text-transform:none;letter-spacing:0;font-weight:400"><input id="deals" type="checkbox" style="width:auto"> Verified deals only</label></div>
 <div class="field"><label>Cuisine</label><select id="cuisine"><option>Anything</option><option>Vietnamese</option><option>Japanese</option><option>Chinese</option><option>Italian</option><option>Malaysian</option><option>Thai</option><option>Indian</option></select></div>
-</div><div style="margin-top:16px"><button class="btn" id="refresh">Refresh live venues</button> <span class="status" id="updated">Waiting for Google Places connection…</span></div></section>
-<div class="head"><div><div class="muted">YOUR SHORTLIST</div><h2 id="count">Loading venues</h2></div><span class="muted">Live venues + Georgia Verified</span></div>
-<section class="cards" id="cards"><div class="panel">Connect your Google Places API key to load nearby venues and photos.</div></section>
-<p class="muted" style="margin-top:22px">Google Maps content is displayed with required attribution. Georgia Verified is a user-curated shortlist; its venues are not yet enriched with verified ratings, photos or walking times. Google ratings are not blended with Uber Eats or DoorDash unless those providers supply authorised rating feeds. Walking times use Google Routes when enabled; otherwise the site clearly labels a straight-line estimate. A 30-minute allowance for ordering and eating is included when checking break length. Photo results can include venue imagery; curate the specific food-photo resource in data/venue-config.json before labelling it as a food image.</p></main>
+</div><div style="margin-top:16px"><button class="btn" id="refresh">Refresh shortlist</button> <span class="status" id="updated">Georgia Verified · your 46 selected venues</span></div></section>
+<div class="head"><div><div class="muted">YOUR SHORTLIST</div><h2 id="count">Loading venues</h2></div><span class="muted">Your 46 selected venues</span></div>
+<section class="cards" id="cards"><div class="panel">Loading your Georgia Verified shortlist…</div></section>
+<p class="muted" style="margin-top:22px">Georgia Verified is your curated shortlist. Venue names, cuisines, addresses and opening-hour notes come from your supplied list. Walking times, prices, ratings and food photos have not been independently verified yet. Use the Google Maps walking-directions link on each card to check the route from 280 Little Collins Street.</p></main>
 <script>
 let places=[];
 const $=id=>document.getElementById(id);
 $("walk").oninput=()=>{$("walkval").textContent=$("walk").value;render()};
 $("grease").oninput=()=>{$("greaseval").textContent=$("grease").value;render()};
-["break","budget","grease","deals","cuisine","georgia"].forEach(id=>$(id).addEventListener("change",render));
+["break","budget","grease","deals","cuisine"].forEach(id=>$(id).addEventListener("change",render));
 $("refresh").onclick=load;
 function render(){
- const walk=+$("walk").value, budget=+$("budget").value, breakM=+$("break").value, grease=+$("grease").value, cuisine=$("cuisine").value, deals=$("deals").checked, georgiaOnly=$("georgia").checked;
+ const walk=+$("walk").value, budget=+$("budget").value, breakM=+$("break").value, grease=+$("grease").value, cuisine=$("cuisine").value, deals=$("deals").checked;
  let list=places.filter(p=>{
    const approxWalk=Math.max(2,Math.round((distance(p.location)/75)));
    const walkMinutes=p.walkingMinutes ?? approxWalk;
@@ -30,19 +30,19 @@ function render(){
    const text=(p.cuisine+" "+p.types.join(" ")).toLowerCase();
    const cuisineOk=cuisine==="Anything"||text.includes(cuisine.toLowerCase());
    const dealOk=!deals||p.verifiedDeals.length>0;
-   const budgetOk=budget===99||p.priceLevel==="PRICE_LEVEL_INEXPENSIVE"||p.priceLevel==="PRICE_LEVEL_MODERATE";
-   const shortlistOk=!georgiaOnly||p.source==="Georgia Verified";\n   return shortlistOk&&(!hasRoute||(walkMinutes<=walk&&time<=breakM))&&cuisineOk&&dealOk&&budgetOk;
+   const budgetOk=budget===99||p.priceLevel==null||p.priceLevel==="PRICE_LEVEL_INEXPENSIVE"||p.priceLevel==="PRICE_LEVEL_MODERATE";
+   return (!hasRoute||(walkMinutes<=walk&&time<=breakM))&&cuisineOk&&dealOk&&budgetOk;
  });
  list.sort((a,b)=>((a.walkingMinutes ?? (a.location?Math.max(2,Math.round(distance(a.location)/75)):999))-(b.walkingMinutes ?? (b.location?Math.max(2,Math.round(distance(b.location)/75)):999))) || Math.abs((a.menuHighlights.length?4:3)-grease)-Math.abs((b.menuHighlights.length?4:3)));
  $("count").textContent=`${list.length} matching venues`;
  $("cards").innerHTML=list.length?list.map(p=>{
   const photo=p.photos.find(x=>x.curatedFoodPhoto)||p.photos[0];
-  const photoHtml=photo?`<img class="photo" src="/api/photo?name=${encodeURIComponent(photo.name)}" alt="Google Maps photo of ${esc(p.name)}"><div class="attr">Photo via Google Maps${photo.attributions.length?" · "+photo.attributions.map(a=>esc(a.displayName||"Photo contributor")).join(", "):""}</div>`:`<div class="photoempty">No Google Maps photo available for this venue yet.</div>`;
-  return `<article class="card">${photoHtml}<div class="row"><div><h3>${esc(p.name)}</h3><div class="muted">${esc(p.address)}</div></div><b>${p.rating??"—"}${p.rating?"/5":""}</b></div><span class="pill">${esc(p.cuisine)}</span>${p.source==="Georgia Verified"?'<span class="pill" style="background:#e8f2c9">Georgia Verified</span>':""}<span class="pill">${p.walkingMinutes ? "Walk " + p.walkingMinutes + " min · route" : p.location ? "Walk " + Math.max(2,Math.round(distance(p.location)/75)) + " min · estimate" : "Walk time · check Maps"}</span><span class="pill">${p.reviewCount??0} Google ratings</span>${p.verifiedDeals.length?'<span class="pill" style="background:#e8f2c9">Verified deal</span>':""}<h4>Menu highlights</h4>${p.menuHighlights.length?`<ul class="menu">${p.menuHighlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<div class='muted'>Menu highlights will appear once curated in the venue database.</div>"}<div class="links"><a target="_blank" rel="noopener" href="${p.mapsUrl}">Google Maps walking directions</a>${p.website?` · <a target="_blank" rel="noopener" href="${p.website}">Website</a>`:""}</div></article>`;
+  const photoHtml=photo?`<img class="photo" src="/api/photo?name=${encodeURIComponent(photo.name)}" alt="Google Maps photo of ${esc(p.name)}"><div class="attr">Photo via Google Maps${photo.attributions.length?" · "+photo.attributions.map(a=>esc(a.displayName||"Photo contributor")).join(", "):""}</div>`:`<div class="photoempty">Food photos can be added as the shortlist is curated.</div>`;
+  return `<article class="card">${photoHtml}<div class="row"><div><h3>${esc(p.name)}</h3><div class="muted">${esc(p.address)}</div></div></div><span class="pill">${esc(p.cuisine)}</span>${p.source==="Georgia Verified"?'<span class="pill" style="background:#e8f2c9">Georgia Verified</span>':""}<span class="pill">Walk time · check Maps</span>${p.verifiedDeals.length?'<span class="pill" style="background:#e8f2c9">Verified deal</span>':""}<h4>Menu highlights</h4>${p.menuHighlights.length?`<ul class="menu">${p.menuHighlights.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<div class='muted'>Menu highlights will appear once curated in the venue database.</div>"}<div class="links"><a target="_blank" rel="noopener" href="${p.mapsUrl}">Check walking route in Google Maps</a>${p.website?` · <a target="_blank" rel="noopener" href="${p.website}">Website</a>`:""}</div></article>`;
  }).join(""):"<div class='panel'>No matches. Widen your walking distance or break time.</div>";
 }
 function distance(loc){if(!loc)return 800;const R=6371000,lat1=-37.81515*Math.PI/180,lat2=loc.latitude*Math.PI/180,dlat=lat2-lat1,dlon=(loc.longitude-144.96365)*Math.PI/180;const a=Math.sin(dlat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dlon/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))}
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function load(){ $("updated").textContent="Fetching live places…";try{const r=await fetch("/api/places");const d=await r.json();if(!r.ok)throw new Error(d.error||"API error");places=d.places||[];$("updated").textContent="Last fetched "+new Date(d.fetchedAt).toLocaleString();render()}catch(e){$("updated").textContent=e.message;$("cards").innerHTML=`<div class="error">Could not load live data: ${esc(e.message)}<br>Check the server and Google Places API key.</div>`}}
+async function load(){ $("updated").textContent="Loading your shortlist…";try{const r=await fetch("/api/places");const d=await r.json();if(!r.ok)throw new Error(d.error||"API error");places=d.places||[];$("updated").textContent="Last fetched "+new Date(d.fetchedAt).toLocaleString();render()}catch(e){$("updated").textContent=e.message;$("cards").innerHTML=`<div class="error">Could not load the shortlist: ${esc(e.message)}<br>Check the server deployment.</div>`}}
 load();
 </script></body></html>
