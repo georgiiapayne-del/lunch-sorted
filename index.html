@@ -40,42 +40,46 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
     <div class="filters">
       <div class="field"><label for="group">Where are we eating?</label><select id="group"><option value="All">All 46 venues</option><option value="Sit-Down Dining, Pubs & Wine Bars">Sit-Down Dining, Pubs & Wine Bars</option><option value="Delis, Sandwiches & Bakeries">Delis, Sandwiches & Bakeries</option><option value="Casual Asian, Noodles, Ramen & Food Halls">Casual Asian, Noodles, Ramen & Food Halls</option></select></div>
       <div class="field"><label for="cuisine">What are you hungry for?</label><select id="cuisine"><option value="Anything">Anything goes</option><option value="Japanese">Japanese</option><option value="Chinese">Chinese</option><option value="Vietnamese">Vietnamese</option><option value="Thai">Thai</option><option value="Italian">Italian</option><option value="Indonesian">Indonesian</option><option value="Malaysian">Malaysian</option><option value="Middle Eastern">Middle Eastern</option><option value="European">European</option><option value="Sandwich">Sandwiches & delis</option><option value="Noodle">Noodles & ramen</option><option value="Bakery">Bakeries</option><option value="Dumpling">Dumplings</option></select></div>
-      <div class="field"><label for="hungover">Rate your current state of being</label><div class="range-labels"><span>1 · Feeling human</span><span>5 · Need a deep-fried intervention</span></div><input id="hungover" type="range" min="1" max="5" step="1" value="1"><div class="status">Your level: <strong id="hungoverValue">1</strong> / 5</div></div>
-      <div class="field"><label for="break">How long is your break?</label><select id="break" disabled><option>Break-time data not added yet</option></select><div class="status">We need verified walking and service times to make this useful.</div></div>
-      <div class="field"><label for="walk">How far are you prepared to walk?</label><div class="range-labels"><span>Just around the corner</span><span>Happy to explore</span></div><input id="walk" type="range" min="2" max="20" value="20" disabled><div class="status">Walking times aren't stored in the curated list yet.</div></div>
-      <div class="field"><label for="budget">What's the financial situation?</label><select id="budget" disabled><option>No restrictions. Surprise me.</option><option>Under $15</option><option>Under $20</option><option>Under $25</option></select><div class="status">Venue prices haven't been verified.</div></div>
-      <div class="field"><label for="deals">Deals</label><label class="checkline"><input id="deals" type="checkbox" disabled> Only show places with a verified deal</label><div class="status">No deals are currently verified in Georgia Verified.</div></div>
+      <div class="field"><label for="fancy">Feeling fancy?</label><select id="fancy"><option value="0">Anything goes</option><option value="1">Cheap and cheerful</option><option value="2">One pinky up</option><option value="3">Someone else is paying</option></select><div class="status">Price positioning is an editorial estimate, not verified menu pricing.</div></div>
+      <div class="field"><label for="hungover">Hangover level</label><select id="hungover"><option value="1">Fresh af</option><option value="3">Need carbs</option><option value="5">Send help</option></select></div>
+      <div class="field"><label for="break">How long ya got?</label><select id="break" disabled><option value="">Choose your lunch window</option><option>Grab and go</option><option>Halfa-ish</option><option>OOO</option></select><div class="status">We'll switch this on once break and walking times are verified.</div></div>
     </div>
     <div style="margin-top:16px"><button class="btn" id="refresh">Refresh shortlist</button> <span class="status" id="updated">Georgia Verified · 46 selected venues</span></div>
   </section>
   <div class="head"><div><div class="muted">YOUR SHORTLIST</div><h2 id="count">Loading venues</h2></div><span class="muted">Only your suggestions</span></div>
   <section class="cards" id="cards"><div class="empty">Loading Georgia Verified…</div></section>
-  <p class="muted" style="margin-top:22px">This list is based on the venues, addresses, cuisine descriptions and opening-hour notes you supplied. The hungover/intervention score is an editorial estimate based on the listed food type, not a venue rating. Walking times, prices, break durations, deals, ratings, menus and photos haven't been independently verified or added. Use the Google Maps link on each card to check the walking route from 280 Little Collins Street.</p>
+  <p class="muted" style="margin-top:22px">This list is based on the venues, addresses, cuisine descriptions and opening-hour notes you supplied. Fancy and hangover matching are editorial estimates based on venue type and listed food, not verified prices or venue ratings. Lunch-break and walking times, deals, ratings, menus and photos haven't been independently verified or added. Use the Google Maps link on each card to check the walking route from 280 Little Collins Street.</p>
 </main>
 <script>
 let places=[];
 const $=id=>document.getElementById(id);
 $("group").addEventListener("change",render);
 $("cuisine").addEventListener("change",render);
-$("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
-$("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
+$("hungover").addEventListener("change",render);
+$("fancy").addEventListener("change",render);
 $("refresh").addEventListener("click",load);
 function interventionScore(p){
   const t=(p.cuisine+" "+p.name).toLowerCase();
   if(/fried|doughnut|burger|bbq|skewer|tonkatsu/.test(t)) return 5;
-  if(/ramen|noodle|dumpling|curry|rice|bento/.test(t)) return 4;
-  if(/sandwich|panini|baguette|toastie|onigiri|crepe/.test(t)) return 3;
-  if(/salad|fresh/.test(t)) return 1;
-  return 2;
+  if(/ramen|noodle|dumpling|curry|rice|bento/.test(t)) return 3;
+  if(/sandwich|panini|baguette|toastie|onigiri|crepe/.test(t)) return 2;
+  return 1;
+}
+function fancyScore(p){
+  const t=(p.cuisine+" "+p.name).toLowerCase();
+  if(/florentino|maha|nomad|aru restaurant|cumulus|embla|marmelo/.test(t)) return 3;
+  if(p.group==="Sit-Down Dining, Pubs & Wine Bars") return 2;
+  return 1;
 }
 function render(){
-  const group=$("group").value,cuisine=$("cuisine").value.toLowerCase(),mood=Number($("hungover").value);
+  const group=$("group").value,cuisine=$("cuisine").value.toLowerCase(),mood=Number($("hungover").value),fancy=Number($("fancy").value);
   const list=places.filter(p=>{
     const groupOk=group==="All"||p.group===group;
     const text=(p.cuisine+" "+p.name).toLowerCase();
     const cuisineOk=cuisine==="anything"||text.includes(cuisine);
-    const moodOk=mood===1||interventionScore(p)>=mood;
-    return groupOk&&cuisineOk&&moodOk;
+    const moodOk=interventionScore(p)>=mood;
+    const fancyOk=fancy===0||fancyScore(p)===fancy;
+    return groupOk&&cuisineOk&&moodOk&&fancyOk;
   });
   $("count").textContent=list.length+" venues";
   $("cards").innerHTML=list.length?list.map(p=>`
@@ -85,7 +89,7 @@ function render(){
       <div class="muted">${esc(p.address)}</div>
       <span class="pill">${esc(p.cuisine)}</span>
       <span class="pill">Georgia Verified</span>
-      <span class="pill">Intervention level ${interventionScore(p)}/5 · editorial estimate</span>
+      <span class="pill">Hangover-friendly · editorial estimate</span>
       <p><strong>Opening hours</strong><br>${esc(p.openingHours||"Not supplied")}</p>
       <div class="links"><a target="_blank" rel="noopener" href="${esc(p.mapsUrl)}">Check walking route in Google Maps</a></div>
     </article>`).join(""):"<div class='empty'>No venues match those filters.</div>";
