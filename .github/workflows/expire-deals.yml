@@ -1,0 +1,18 @@
+name: Expire old lunch deals
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+jobs:
+  expire:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Expire offers past their end time
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          test -n "$API_BASE_URL"
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            "$API_BASE_URL/api/admin/expire-deals"
