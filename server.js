@@ -63,7 +63,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
-      const curatedData = await readJson(GEORGIA_VERIFIED_FILE, { venues: [] });\n      return send(res, 200, { ok: true, source: "Georgia Verified", venueCount: curatedData.venues?.length || 0, office: "280 Little Collins Street, Melbourne VIC 3000" });
+      const curatedData = await readJson(GEORGIA_VERIFIED_FILE, { venues: [] });
+      return send(res, 200, { ok: true, source: "Georgia Verified", venueCount: curatedData.venues?.length || 0, office: "280 Little Collins Street, Melbourne VIC 3000" });
     }
     if (req.method === "GET" && url.pathname === "/api/places") {
       const places = await getPlaces();
