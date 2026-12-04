@@ -33,7 +33,7 @@ function render(){
    const budgetOk=budget===99||p.priceLevel==="PRICE_LEVEL_INEXPENSIVE"||p.priceLevel==="PRICE_LEVEL_MODERATE";
    return walkMinutes<=walk&&time<=breakM&&cuisineOk&&dealOk&&budgetOk;
  });
- list.sort((a,b)=>Math.abs((a.menuHighlights.length?4:3)-grease)-Math.abs((b.menuHighlights.length?4:3)-grease));
+ list.sort((a,b)=>(a.walkingMinutes ?? Math.max(2,Math.round(distance(a.location)/75)))-(b.walkingMinutes ?? Math.max(2,Math.round(distance(b.location)/75))) || Math.abs((a.menuHighlights.length?4:3)-grease)-Math.abs((b.menuHighlights.length?4:3)));
  $("count").textContent=`${list.length} matching venues`;
  $("cards").innerHTML=list.length?list.map(p=>{
   const photo=p.photos.find(x=>x.curatedFoodPhoto)||p.photos[0];
