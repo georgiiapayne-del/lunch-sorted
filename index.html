@@ -14,6 +14,10 @@ h1{font-size:clamp(42px,7vw,72px);letter-spacing:-.07em;line-height:.92;margin:3
 .field label{display:block;font-size:11px;text-transform:uppercase;font-weight:800;letter-spacing:.08em;margin-bottom:7px}
 select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:white}
 .btn{background:var(--acid);border:0;border-radius:99px;font-weight:800;padding:12px 16px;cursor:pointer}
+input[type=range]{width:100%;accent-color:#20211f}
+input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+.range-labels{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--muted);margin-bottom:6px}
+.checkline{display:flex!important;align-items:center;gap:8px;text-transform:none!important;letter-spacing:0!important;font-size:14px!important}
 .head{display:flex;justify-content:space-between;align-items:end;margin:28px 0 14px}
 .head h2{margin:0;font-size:28px;letter-spacing:-.05em}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -41,21 +45,31 @@ select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;ba
   </section>
   <div class="head"><div><div class="muted">YOUR SHORTLIST</div><h2 id="count">Loading venues</h2></div><span class="muted">Only your suggestions</span></div>
   <section class="cards" id="cards"><div class="empty">Loading Georgia Verified…</div></section>
-  <p class="muted" style="margin-top:22px">This list is based on the venues, addresses, cuisine descriptions and opening-hour notes you supplied. Walking times, prices, ratings, menus and photos haven't been independently verified or added. Use the Google Maps link on each card to check the walking route from 280 Little Collins Street.</p>
+  <p class="muted" style="margin-top:22px">This list is based on the venues, addresses, cuisine descriptions and opening-hour notes you supplied. The hungover/intervention score is an editorial estimate based on the listed food type, not a venue rating. Walking times, prices, break durations, deals, ratings, menus and photos haven't been independently verified or added. Use the Google Maps link on each card to check the walking route from 280 Little Collins Street.</p>
 </main>
 <script>
 let places=[];
 const $=id=>document.getElementById(id);
 $("group").addEventListener("change",render);
 $("cuisine").addEventListener("change",render);
+$("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
 $("refresh").addEventListener("click",load);
+function interventionScore(p){
+  const t=(p.cuisine+" "+p.name).toLowerCase();
+  if(/fried|doughnut|burger|bbq|skewer|tonkatsu/.test(t)) return 5;
+  if(/ramen|noodle|dumpling|curry|rice|bento/.test(t)) return 4;
+  if(/sandwich|panini|baguette|toastie|onigiri|crepe/.test(t)) return 3;
+  if(/salad|fresh/.test(t)) return 1;
+  return 2;
+}
 function render(){
-  const group=$("group").value,cuisine=$("cuisine").value.toLowerCase();
+  const group=$("group").value,cuisine=$("cuisine").value.toLowerCase(),mood=Number($("hungover").value);
   const list=places.filter(p=>{
     const groupOk=group==="All"||p.group===group;
     const text=(p.cuisine+" "+p.name).toLowerCase();
     const cuisineOk=cuisine==="anything"||text.includes(cuisine);
-    return groupOk&&cuisineOk;
+    const moodOk=mood===1||interventionScore(p)>=mood;
+    return groupOk&&cuisineOk&&moodOk;
   });
   $("count").textContent=list.length+" venues";
   $("cards").innerHTML=list.length?list.map(p=>`
@@ -65,6 +79,7 @@ function render(){
       <div class="muted">${esc(p.address)}</div>
       <span class="pill">${esc(p.cuisine)}</span>
       <span class="pill">Georgia Verified</span>
+      <span class="pill">Intervention level ${interventionScore(p)}/5 · editorial estimate</span>
       <p><strong>Opening hours</strong><br>${esc(p.openingHours||"Not supplied")}</p>
       <div class="links"><a target="_blank" rel="noopener" href="${esc(p.mapsUrl)}">Check walking route in Google Maps</a></div>
     </article>`).join(""):"<div class='empty'>No venues match those filters.</div>";
