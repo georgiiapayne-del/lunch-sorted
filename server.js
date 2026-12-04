@@ -89,76 +89,24 @@ async function getWalkingRoutes(places) {
   }
 }
 async function getPlaces() {
-  // Separate search zones reduce duplicate results from Google's 20-result Nearby Search cap.
-  const searches = await Promise.all(SEARCH_OFFSETS.map(([latOffset, lngOffset]) =>
-    google("places:searchNearby", {
-      includedTypes: ["restaurant", "cafe", "bakery", "meal_takeaway", "sandwich_shop", "fast_food_restaurant", "food_court"],
-      maxResultCount: 20,
-      rankPreference: "DISTANCE",
-      locationRestriction: { circle: {
-        center: { latitude: OFFICE.latitude + latOffset, longitude: OFFICE.longitude + lngOffset },
-        radius: SEARCH_RADIUS_METRES
-      }},
-      languageCode: "en-AU",
-      regionCode: "AU"
-    })
-  ));
-  const unique = new Map();
-  for (const result of searches) for (const place of result.places || []) {
-    if (place.id) unique.set(place.id, place);
-  }
-  const rawPlaces = [...unique.values()];
-  const routes = await getWalkingRoutes(rawPlaces);
-  const config = await readJson(VENUE_CONFIG_FILE, {});
-  const deals = await readJson(DEALS_FILE, []);
-  const now = new Date();
-  const livePlaces = rawPlaces.map(p => {
-    const c = config[p.id] || {};
-    const activeDeals = deals.filter(d => d.placeId === p.id && d.status === "verified" && new Date(d.endsAt) > now);
-    return {
-      placeId: p.id,
-      name: p.displayName?.text || "Unnamed venue",
-      address: p.formattedAddress || "",
-      location: p.location || null,
-      ...(routes.get(p.id) || {}),
-      rating: p.rating ?? null,
-      reviewCount: p.userRatingCount ?? null,
-      priceLevel: p.priceLevel || null,
-      types: p.types || [],
-      mapsUrl: p.googleMapsUri || "",
-      website: p.websiteUri || "",
-      phone: p.nationalPhoneNumber || "",
-      openingHours: p.currentOpeningHours?.weekdayDescriptions || p.regularOpeningHours?.weekdayDescriptions || [],
-      photos: (p.photos || []).slice(0, 5).map(photo => ({
-        name: photo.name,
-        width: photo.widthPx,
-        height: photo.heightPx,
-        attributions: photo.authorAttributions || [],
-        curatedFoodPhoto: c.foodPhotoName ? photo.name === c.foodPhotoName : false
-      })),
-      menuHighlights: c.menuHighlights || [],
-      cuisine: c.cuisine || (p.types || []).find(t => t.includes("restaurant"))?.replaceAll("_", " ") || "Restaurant",
-      verifiedDeals: activeDeals,
-      source: "Google Places"
-    };
-  });
+  // Lunch Sorted now uses only the user's Georgia Verified shortlist.
+  // No Google Places, Routes, photo, ratings, or discovery requests are made.
   const curatedData = await readJson(GEORGIA_VERIFIED_FILE, { venues: [] });
-  const normalise = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const curated = (curatedData.venues || []).map(item => {
-    const match = livePlaces.find(place => normalise(place.name) === normalise(item.name));
-    return match ? {
-      ...item,
-      ...match,
-      id: item.id,
-      source: "Georgia Verified",
-      group: item.group,
-      openingHours: match.openingHours?.length ? match.openingHours : [item.openingHours],
-      mapsUrl: match.mapsUrl || item.mapsUrl,
-      cuisine: item.cuisine
-    } : item;
-  });
-  const liveNames = new Set(curated.map(item => normalise(item.name)));
-  return [...curated, ...livePlaces.filter(item => !liveNames.has(normalise(item.name)))];
+  const venues = (curatedData.venues || []).map(item => ({
+    ...item,
+    placeId: item.id,
+    source: "Georgia Verified",
+    location: null,
+    walkingMinutes: null,
+    walkingDistanceMetres: null,
+    rating: null,
+    reviewCount: null,
+    priceLevel: null,
+    photos: [],
+    menuHighlights: [],
+    verifiedDeals: []
+  }));
+  return venues;
 }
 async function expireDeals() {
   const deals = await readJson(DEALS_FILE, []);
@@ -172,11 +120,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
-      return send(res, 200, { ok: true, googleConfigured: Boolean(GOOGLE_API_KEY), office: "280 Little Collins Street, Melbourne VIC 3000" });
+      const curatedData = await readJson(GEORGIA_VERIFIED_FILE, { venues: [] });\n      return send(res, 200, { ok: true, source: "Georgia Verified", venueCount: curatedData.venues?.length || 0, office: "280 Little Collins Street, Melbourne VIC 3000" });
     }
     if (req.method === "GET" && url.pathname === "/api/places") {
       const places = await getPlaces();
-      return send(res, 200, { fetchedAt: new Date().toISOString(), source: "Google Places API (New)", places });
+      return send(res, 200, { fetchedAt: new Date().toISOString(), source: "Georgia Verified", places });
     }
     if (req.method === "GET" && url.pathname === "/api/photo") {
       const photoName = url.searchParams.get("name") || "";
