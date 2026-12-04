@@ -42,6 +42,43 @@ async function google(pathname, body) {
   if (!response.ok) throw new Error(`Google Places returned ${response.status}: ${await response.text()}`);
   return response.json();
 }
+async function getWalkingRoutes(places) {
+  if (!GOOGLE_API_KEY || !places.length) return new Map();
+  try {
+    const response = await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": GOOGLE_API_KEY,
+        "X-Goog-FieldMask": "originIndex,destinationIndex,duration,distanceMeters,status,condition"
+      },
+      body: JSON.stringify({
+        origins: [{ waypoint: { location: { latLng: OFFICE } } }],
+        destinations: places.filter(p => p.location).map(p => ({
+          waypoint: { location: { latLng: p.location } }
+        })),
+        travelMode: "WALK",
+        routingPreference: "TRAFFIC_UNAWARE"
+      })
+    });
+    if (!response.ok) {
+      console.warn("Google Routes unavailable; showing clearly labelled distance estimates:", response.status, await response.text());
+      return new Map();
+    }
+    const rows = await response.json();
+    const destinations = places.filter(p => p.location);
+    return new Map((Array.isArray(rows) ? rows : []).filter(r => r.condition === "ROUTE_EXISTS" && r.status?.code === 0).map(r => {
+      const seconds = Number.parseFloat(String(r.duration || "0").replace("s", ""));
+      return [destinations[r.destinationIndex]?.id, {
+        walkingMinutes: Math.max(1, Math.ceil(seconds / 60)),
+        walkingDistanceMetres: r.distanceMeters ?? null
+      }];
+    }).filter(([id]) => id));
+  } catch (error) {
+    console.warn("Google Routes request failed; using estimates:", error.message);
+    return new Map();
+  }
+}
 async function getPlaces() {
   const data = await google("places:searchNearby", {
     includedTypes: ["restaurant", "cafe"],
@@ -51,10 +88,12 @@ async function getPlaces() {
     languageCode: "en-AU",
     regionCode: "AU"
   });
+  const rawPlaces = data.places || [];
+  const routes = await getWalkingRoutes(rawPlaces);
   const config = await readJson(VENUE_CONFIG_FILE, {});
   const deals = await readJson(DEALS_FILE, []);
   const now = new Date();
-  return (data.places || []).map(p => {
+  return rawPlaces.map(p => {
     const c = config[p.id] || {};
     const activeDeals = deals.filter(d => d.placeId === p.id && d.status === "verified" && new Date(d.endsAt) > now);
     return {
@@ -62,6 +101,7 @@ async function getPlaces() {
       name: p.displayName?.text || "Unnamed venue",
       address: p.formattedAddress || "",
       location: p.location || null,
+      ...(routes.get(p.id) || {}),
       rating: p.rating ?? null,
       reviewCount: p.userRatingCount ?? null,
       priceLevel: p.priceLevel || null,
