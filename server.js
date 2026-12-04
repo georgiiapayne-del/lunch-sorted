@@ -8,6 +8,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
 const ROOT = process.cwd();
 const DEALS_FILE = path.join(ROOT, "data", "deals.json");
 const VENUE_CONFIG_FILE = path.join(ROOT, "data", "venue-config.json");
+const GEORGIA_VERIFIED_FILE = path.join(ROOT, "data", "georgia-verified.json");
 const OFFICE = { latitude: -37.81515, longitude: 144.96365 };
 const SEARCH_RADIUS_METRES = 1700;
 // Search distinct CBD zones rather than five heavily overlapping circles.
@@ -111,7 +112,7 @@ async function getPlaces() {
   const config = await readJson(VENUE_CONFIG_FILE, {});
   const deals = await readJson(DEALS_FILE, []);
   const now = new Date();
-  return rawPlaces.map(p => {
+  const livePlaces = rawPlaces.map(p => {
     const c = config[p.id] || {};
     const activeDeals = deals.filter(d => d.placeId === p.id && d.status === "verified" && new Date(d.endsAt) > now);
     return {
@@ -137,9 +138,27 @@ async function getPlaces() {
       })),
       menuHighlights: c.menuHighlights || [],
       cuisine: c.cuisine || (p.types || []).find(t => t.includes("restaurant"))?.replaceAll("_", " ") || "Restaurant",
-      verifiedDeals: activeDeals
+      verifiedDeals: activeDeals,
+      source: "Google Places"
     };
   });
+  const curatedData = await readJson(GEORGIA_VERIFIED_FILE, { venues: [] });
+  const normalise = value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const curated = (curatedData.venues || []).map(item => {
+    const match = livePlaces.find(place => normalise(place.name) === normalise(item.name));
+    return match ? {
+      ...item,
+      ...match,
+      id: item.id,
+      source: "Georgia Verified",
+      group: item.group,
+      openingHours: match.openingHours?.length ? match.openingHours : [item.openingHours],
+      mapsUrl: match.mapsUrl || item.mapsUrl,
+      cuisine: item.cuisine
+    } : item;
+  });
+  const liveNames = new Set(curated.map(item => normalise(item.name)));
+  return [...curated, ...livePlaces.filter(item => !liveNames.has(normalise(item.name)))];
 }
 async function expireDeals() {
   const deals = await readJson(DEALS_FILE, []);
