@@ -39,7 +39,12 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
     <div class="muted" style="margin-bottom:12px;font-weight:800;letter-spacing:.08em">WHAT'S THE SITUATION?</div>
     <div class="filters">
       <div class="field"><label for="group">Where are we eating?</label><select id="group"><option value="All">All 46 venues</option><option value="Sit-Down Dining, Pubs & Wine Bars">Sit-Down Dining, Pubs & Wine Bars</option><option value="Delis, Sandwiches & Bakeries">Delis, Sandwiches & Bakeries</option><option value="Casual Asian, Noodles, Ramen & Food Halls">Casual Asian, Noodles, Ramen & Food Halls</option></select></div>
-      <div class="field"><label for="cuisine">Cuisine / type</label><select id="cuisine"><option value="Anything">Anything</option><option value="Japanese">Japanese</option><option value="Chinese">Chinese</option><option value="Vietnamese">Vietnamese</option><option value="Thai">Thai</option><option value="Italian">Italian</option><option value="Indonesian">Indonesian</option><option value="Malaysian">Malaysian</option><option value="Sandwich">Sandwiches & delis</option><option value="Noodle">Noodles & ramen</option><option value="Bakery">Bakeries</option></select></div>
+      <div class="field"><label for="cuisine">What are you hungry for?</label><select id="cuisine"><option value="Anything">Anything goes</option><option value="Japanese">Japanese</option><option value="Chinese">Chinese</option><option value="Vietnamese">Vietnamese</option><option value="Thai">Thai</option><option value="Italian">Italian</option><option value="Indonesian">Indonesian</option><option value="Malaysian">Malaysian</option><option value="Middle Eastern">Middle Eastern</option><option value="European">European</option><option value="Sandwich">Sandwiches & delis</option><option value="Noodle">Noodles & ramen</option><option value="Bakery">Bakeries</option><option value="Dumpling">Dumplings</option></select></div>
+      <div class="field"><label for="hungover">Rate your current state of being</label><div class="range-labels"><span>1 · Feeling human</span><span>5 · Need a deep-fried intervention</span></div><input id="hungover" type="range" min="1" max="5" step="1" value="1"><div class="status">Your level: <strong id="hungoverValue">1</strong> / 5</div></div>
+      <div class="field"><label for="break">How long is your break?</label><select id="break" disabled><option>Break-time data not added yet</option></select><div class="status">We need verified walking and service times to make this useful.</div></div>
+      <div class="field"><label for="walk">How far are you prepared to walk?</label><div class="range-labels"><span>Just around the corner</span><span>Happy to explore</span></div><input id="walk" type="range" min="2" max="20" value="20" disabled><div class="status">Walking times aren't stored in the curated list yet.</div></div>
+      <div class="field"><label for="budget">What's the financial situation?</label><select id="budget" disabled><option>No restrictions. Surprise me.</option><option>Under $15</option><option>Under $20</option><option>Under $25</option></select><div class="status">Venue prices haven't been verified.</div></div>
+      <div class="field"><label for="deals">Deals</label><label class="checkline"><input id="deals" type="checkbox" disabled> Only show places with a verified deal</label><div class="status">No deals are currently verified in Georgia Verified.</div></div>
     </div>
     <div style="margin-top:16px"><button class="btn" id="refresh">Refresh shortlist</button> <span class="status" id="updated">Georgia Verified · 46 selected venues</span></div>
   </section>
@@ -51,7 +56,7 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 let places=[];
 const $=id=>document.getElementById(id);
 $("group").addEventListener("change",render);
-$("cuisine").addEventListener("change",render);
+$("cuisine").addEventListener("change",render);\n$("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
 $("hungover").addEventListener("input",()=>{$("hungoverValue").textContent=$("hungover").value;render();});
 $("refresh").addEventListener("click",load);
 function interventionScore(p){
