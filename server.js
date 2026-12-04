@@ -9,7 +9,8 @@ const ROOT = process.cwd();
 const DEALS_FILE = path.join(ROOT, "data", "deals.json");
 const VENUE_CONFIG_FILE = path.join(ROOT, "data", "venue-config.json");
 const OFFICE = { latitude: -37.81515, longitude: 144.96365 };
-const RADIUS_METRES = 1400;
+const SEARCH_RADIUS_METRES = 1700;
+const SEARCH_OFFSETS = [[0,0],[0.0099,0],[-0.0099,0],[0,0.0140],[0,-0.0140]];
 
 async function readJson(file, fallback) {
   try { return JSON.parse(await fs.readFile(file, "utf8")); }
@@ -79,15 +80,25 @@ async function getWalkingRoutes(places) {
   }
 }
 async function getPlaces() {
-  const data = await google("places:searchNearby", {
-    includedTypes: ["restaurant", "cafe"],
-    maxResultCount: 20,
-    rankPreference: "DISTANCE",
-    locationRestriction: { circle: { center: OFFICE, radius: RADIUS_METRES } },
-    languageCode: "en-AU",
-    regionCode: "AU"
-  });
-  const rawPlaces = data.places || [];
+  // Overlapping searches prevent the 20-result Nearby Search cap from limiting the CBD shortlist.
+  const searches = await Promise.all(SEARCH_OFFSETS.map(([latOffset, lngOffset]) =>
+    google("places:searchNearby", {
+      includedTypes: ["restaurant", "cafe", "bakery", "meal_takeaway", "sandwich_shop", "fast_food_restaurant", "food_court"],
+      maxResultCount: 20,
+      rankPreference: "DISTANCE",
+      locationRestriction: { circle: {
+        center: { latitude: OFFICE.latitude + latOffset, longitude: OFFICE.longitude + lngOffset },
+        radius: SEARCH_RADIUS_METRES
+      }},
+      languageCode: "en-AU",
+      regionCode: "AU"
+    })
+  ));
+  const unique = new Map();
+  for (const result of searches) for (const place of result.places || []) {
+    if (place.id) unique.set(place.id, place);
+  }
+  const rawPlaces = [...unique.values()];
   const routes = await getWalkingRoutes(rawPlaces);
   const config = await readJson(VENUE_CONFIG_FILE, {});
   const deals = await readJson(DEALS_FILE, []);
