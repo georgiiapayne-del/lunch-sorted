@@ -10,7 +10,15 @@ const DEALS_FILE = path.join(ROOT, "data", "deals.json");
 const VENUE_CONFIG_FILE = path.join(ROOT, "data", "venue-config.json");
 const OFFICE = { latitude: -37.81515, longitude: 144.96365 };
 const SEARCH_RADIUS_METRES = 1700;
-const SEARCH_OFFSETS = [[0,0],[0.0099,0],[-0.0099,0],[0,0.0140],[0,-0.0140]];
+// Search distinct CBD zones rather than five heavily overlapping circles.
+// Offsets are roughly 2.2 km north/south and 2.2 km east/west.
+const SEARCH_OFFSETS = [
+  [0, 0],
+  [0.0200, 0],
+  [-0.0200, 0],
+  [0, 0.0280],
+  [0, -0.0280]
+];
 
 async function readJson(file, fallback) {
   try { return JSON.parse(await fs.readFile(file, "utf8")); }
@@ -80,7 +88,7 @@ async function getWalkingRoutes(places) {
   }
 }
 async function getPlaces() {
-  // Overlapping searches prevent the 20-result Nearby Search cap from limiting the CBD shortlist.
+  // Separate search zones reduce duplicate results from Google's 20-result Nearby Search cap.
   const searches = await Promise.all(SEARCH_OFFSETS.map(([latOffset, lngOffset]) =>
     google("places:searchNearby", {
       includedTypes: ["restaurant", "cafe", "bakery", "meal_takeaway", "sandwich_shop", "fast_food_restaurant", "food_court"],
