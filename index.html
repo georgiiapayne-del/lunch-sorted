@@ -6,6 +6,16 @@
 <style>
 :root{--ink:#20211f;--paper:#f5f3ed;--card:#fffefa;--muted:#77786f;--line:#dedbd1;--acid:#d8f36a}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+#cold-start-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:var(--ink);color:#fff;opacity:1;visibility:visible;transition:opacity .35s ease,visibility .35s ease}
+#cold-start-overlay.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.loading-card{width:min(100%,520px);text-align:left}
+.loading-kicker{font-size:11px;letter-spacing:.12em;color:#d5d5cc;font-weight:800}
+.loading-title{font-size:clamp(38px,8vw,64px);font-weight:850;letter-spacing:-.07em;line-height:.94;margin:34px 0 30px}
+.loading-track{height:5px;background:#4b4c45;border-radius:99px;overflow:hidden}
+.loading-track span{display:block;height:100%;width:38%;background:var(--acid);border-radius:99px;animation:loading-slide 1.25s ease-in-out infinite alternate}
+.loading-note{font-size:13px;color:#d5d5cc;margin-top:16px}
+@keyframes loading-slide{from{transform:translateX(-10%)}to{transform:translateX(175%)}}
+@media(prefers-reduced-motion:reduce){.loading-track span{animation:none;width:100%}}
 header{background:var(--ink);color:white;padding:28px max(20px,calc((100vw - 1120px)/2))}
 h1{font-size:clamp(42px,7vw,72px);letter-spacing:-.07em;line-height:.92;margin:30px 0 12px}
 .muted{color:var(--muted);font-size:12px}main{max-width:1120px;margin:auto;padding:24px 18px 60px}
@@ -30,6 +40,14 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 </style>
 </head>
 <body>
+<div id="cold-start-overlay" role="status" aria-live="polite">
+  <div class="loading-card">
+    <div class="loading-kicker">CAN'T SOMEONE ELSE DO IT?</div>
+    <div class="loading-title">Just warming up<br>the lunch situation.</div>
+    <div class="loading-track"><span></span></div>
+    <div class="loading-note">Render's having a little lie down. We'll be with you in a sec.</div>
+  </div>
+</div>
 <header>
   <div class="muted" style="color:#d5d5cc">GEORGIA VERIFIED · MELBOURNE CBD · 280 LITTLE COLLINS STREET</div>
   <h1>Can't someone else<br>do it?</h1>
@@ -53,6 +71,9 @@ input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 </main>
 <script>
 let places=[];
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
 const $=id=>document.getElementById(id);
 $("group").addEventListener("change",render);
 $("cuisine").addEventListener("change",render);
@@ -111,9 +132,11 @@ async function load(){
     const r=await fetch("/api/places"),d=await r.json();
     if(!r.ok)throw new Error(d.error||"Could not load the shortlist");
     places=d.places||[];
+    $("cold-start-overlay").classList.add("hidden");
     $("updated").textContent="Georgia Verified · "+places.length+" selected venues";
     render();
   }catch(e){
+    $("cold-start-overlay").classList.add("hidden");
     $("updated").textContent=e.message;
     $("cards").innerHTML="<div class='empty'>Could not load your shortlist. Please refresh in a moment.</div>";
   }
