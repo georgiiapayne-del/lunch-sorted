@@ -25,19 +25,17 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(SHELL_URL);
+  const cachePromise = caches.open(CACHE_NAME);
+  const refreshPromise = cachePromise.then(cache =>
+    fetch(SHELL_URL, { cache: "no-store" }).then(response => {
+      if (response.ok) return cache.put(SHELL_URL, response.clone());
+    })
+  );
 
-    const refresh = fetch(SHELL_URL, { cache: "no-store" })
-      .then(response => {
-        if (response.ok) cache.put(SHELL_URL, response.clone());
-        return response;
-      });
-
-    event.waitUntil(refresh.then(() => undefined).catch(() => undefined));
-
-    if (cached) return cached;
-    return refresh;
-  })());
+  event.waitUntil(refreshPromise.catch(() => undefined));
+  event.respondWith(
+    cachePromise
+      .then(cache => cache.match(SHELL_URL))
+      .then(cached => cached || fetch(SHELL_URL))
+  );
 });
