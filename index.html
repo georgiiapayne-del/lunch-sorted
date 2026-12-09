@@ -130,7 +130,12 @@ async function load(){
   try{
     const r=await fetch("/api/places"),d=await r.json();
     if(!r.ok)throw new Error(d.error||"Could not load the shortlist");
-    places=d.places||[];
+    places=(d.places||[]).slice();
+    // Shuffle once per page load so venue categories are mixed, while filter changes keep the order stable.
+    for(let i=places.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [places[i],places[j]]=[places[j],places[i]];
+    }
     $("cold-start-overlay").classList.add("hidden");
     $("updated").textContent="Georgia Verified · "+places.length+" selected venues";
     render();
